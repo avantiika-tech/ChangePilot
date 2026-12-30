@@ -8,6 +8,18 @@ first release.
 ## [Unreleased]
 
 ### Added
+- `changepilot` command line tool with `analyze` (readable or `--json`
+  output, `--fail-on breaking|affected|never` exit codes for CI) and
+  `review-patch` (safety-check a proposed fix without applying it).
+  `python -m app` works too.
+- `backend/pyproject.toml`, so `pip install .` installs the command.
+- Agent skill in `skill/changepilot/SKILL.md`.
+- CLI tests (`tests/test_cli.py`).
+
+### Changed
+- Removed the duplicated patch-input validation in `analyze_migration`.
+
+### Earlier in this release
 - MIT `LICENSE`.
 - Detailed `README.md` covering architecture, detected change types, usage,
   report format, safety model and limitations.

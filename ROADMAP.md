@@ -17,12 +17,17 @@ based on feedback; suggestions are welcome as GitHub issues.
 
 Goal: someone can try ChangePilot on their own project in five minutes.
 
-- [ ] `changepilot analyze old.yaml new.yaml path/to/project` CLI with
+- [x] `changepilot analyze old.yaml new.yaml path/to/project` CLI with
       human-readable and `--json` output
-- [ ] Exit code that reflects breaking changes, so it can gate CI
-- [ ] Package as an installable project (`pyproject.toml`, `pip install changepilot`)
-- [ ] Code cleanup: remove the duplicated input validation in
+- [x] Exit code that reflects breaking changes, so it can gate CI
+- [x] Package as an installable project (`pyproject.toml`, `pip install .`)
+- [ ] Publish to PyPI; rename the top-level package from `app` to
+      `changepilot` first, so installing it cannot clash with a user's own
+      `app` package
+- [x] Code cleanup: remove the duplicated input validation in
       `analyze_migration`
+- [x] Agent skill (`skill/changepilot/SKILL.md`) for Claude Code and
+      similar tools
 - [ ] Test coverage reporting in CI
 
 ## Milestone 2 — Deeper spec understanding (v0.2)

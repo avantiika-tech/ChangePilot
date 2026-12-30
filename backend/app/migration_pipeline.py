@@ -76,29 +76,10 @@ def analyze_migration(
     matches = match_changes_to_calls(changes, findings)
     plan = generate_migration_plan(matches)
 
-    patch_inputs_provided = any(
-        value is not None
-        for value in (
-            original_code,
-            proposed_code,
-            patch_filename,
-            expected_patch_filename,
-        )
-    )
-
     patch_review = None
 
+    # Inputs were validated above, before the specs were loaded.
     if patch_inputs_provided:
-        if (
-            original_code is None
-            or proposed_code is None
-            or not patch_filename
-        ):
-            raise ValueError(
-                "Provide original_code, proposed_code, and "
-                "patch_filename together to review a patch."
-            )
-
         patch_review = review_migration_patch(
             original_code=original_code,
             proposed_code=proposed_code,
