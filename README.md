@@ -58,6 +58,7 @@ OpenAPI specification and a Python codebase, and it tells you:
 | `app/patch_verifier.py` | Checks that proposed Python code is syntactically valid, without running it. |
 | `app/patch_policy.py` | Blocks patches that touch the wrong file, have no changes, fail validation, or claim to have been applied. |
 | `app/migration_pipeline.py` | Public entry points that tie everything together. |
+| `app/cli.py` | The `changepilot` command: `analyze` and `review-patch`. |
 
 ## What it detects
 
@@ -94,9 +95,47 @@ pytest
 
 ## Usage
 
+### Command line
+
+Install the `changepilot` command from the `backend/` directory:
+
+```bash
+pip install .
+# or, isolated from your other projects:
+pipx install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory=backend"
+```
+
+```bash
+changepilot analyze old.yaml new.yaml path/to/project          # readable report
+changepilot analyze old.yaml new.yaml path/to/project --json   # full JSON report
+changepilot review-patch client.py client_fixed.py             # check a proposed fix
+```
+
+Without installing, `python -m app ...` from `backend/` does the same.
+
+Exit codes make `analyze` usable as a CI gate:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Nothing found at the chosen `--fail-on` level |
+| `1` | Breaking changes found (`--fail-on breaking`, the default), or breaking changes that hit your code (`--fail-on affected`) |
+| `2` | Invalid input: missing file, unreadable spec, bad arguments |
+
+`--fail-on never` always exits `0`. For `review-patch`, `0` means the patch
+is ready for review and `1` means it was blocked.
+
+### Use it from an AI agent
+
+[`skill/changepilot/SKILL.md`](skill/changepilot/SKILL.md) is an agent skill
+for Claude Code and similar tools. It tells the agent when to run
+ChangePilot, how to read the report, and to check every proposed fix with
+`review-patch` before asking you to apply it.
+
+### Python API
+
 Run from the `backend/` directory.
 
-### Analyze an API upgrade
+#### Analyze an API upgrade
 
 ```python
 from app.migration_pipeline import analyze_migration
@@ -121,7 +160,7 @@ added_parameter GET /users/{id} -> inspect_parameter_requirements
 parameter_type_changed GET /users/{id} -> inspect_and_convert_value
 ```
 
-### Review a proposed fix
+#### Review a proposed fix
 
 ```python
 from app.migration_pipeline import review_migration_patch
@@ -166,8 +205,10 @@ ChangePilot/
 │   ├── samples/             # example OpenAPI specs (v1 → v2)
 │   ├── tests/               # pytest suite
 │   ├── sample_client.py     # example client used by the samples
+│   ├── pyproject.toml       # packaging and the `changepilot` command
 │   ├── requirements.txt
 │   └── requirements-dev.txt
+├── skill/changepilot/       # agent skill (SKILL.md)
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
@@ -195,7 +236,7 @@ ChangePilot/
   `url: None`.
 - `$ref` schemas and nested object properties are not yet compared; body
   comparison is top-level and inline.
-- There is no CLI or web UI yet — see the [roadmap](ROADMAP.md).
+- There is no web UI yet — see the [roadmap](ROADMAP.md).
 
 ## Roadmap
 
