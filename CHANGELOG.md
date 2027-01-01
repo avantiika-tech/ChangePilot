@@ -15,7 +15,9 @@ first release.
 - `backend/pyproject.toml`, so `pip install .` installs the command.
 - Agent skill in `skill/changepilot/SKILL.md`.
 - CLI tests (`tests/test_cli.py`).
-
+- "Not checked" warnings in the report for `$ref`, nested schemas, security,
+  Swagger 2.0 and URLs built while the code runs.
+  
 ### Changed
 - Removed the duplicated patch-input validation in `analyze_migration`.
 
