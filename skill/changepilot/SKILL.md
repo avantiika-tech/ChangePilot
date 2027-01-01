@@ -102,6 +102,8 @@ running the project's tests.
 - URLs containing variables are matched by their fixed parts and shown with
   `{*}` for the unknown part. Calls whose path is completely unknown are
   listed in `not_checked`.
+- A call marked `different_host` goes to a host the spec does not list. Ask the
+  user whether it is the same API, for example a test server.
 - Nested fields are shown as `address.city`, list items as `tags[]` and the
   whole body as `(body)`.
 - `$ref` definitions in other files, and changes to allowed values, formats,

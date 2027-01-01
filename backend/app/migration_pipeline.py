@@ -8,6 +8,7 @@ from app.migration_agent import generate_migration_plan
 from app.patch_generator import create_patch_preview
 from app.patch_policy import check_patch_policy
 from app.patch_verifier import verify_python_patch
+from app.servers import get_servers
 from app.unchecked import find_unchecked
 
 def review_migration_patch(
@@ -72,8 +73,10 @@ def analyze_migration(
     old_spec = load_spec(old_spec_path)
     new_spec = load_spec(new_spec_path)
     changes = compare_specs(old_spec, new_spec)
-    findings = analyze_python_project(project_path)
-    matches = match_changes_to_calls(changes, findings)
+    unreadable: list[str] = []
+    findings = analyze_python_project(project_path, unreadable)
+    servers = get_servers(old_spec) | get_servers(new_spec)
+    matches = match_changes_to_calls(changes, findings, servers)
     plan = generate_migration_plan(matches)
 
     patch_review = None
@@ -101,7 +104,9 @@ def analyze_migration(
         "changes": changes,
         "impact_analysis": matches,
         "migration_plan": plan,
-        "not_checked": find_unchecked(old_spec, new_spec, findings),   
+        "not_checked": find_unchecked(
+            old_spec, new_spec, findings, unreadable
+        ),
     }
 
     if patch_review is not None:

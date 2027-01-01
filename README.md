@@ -54,6 +54,7 @@ OpenAPI specification and a Python codebase, and it tells you:
 | `app/diff_engine.py` | Loads OpenAPI YAML and compares two versions operation by operation. |
 | `app/impact_analyzer.py` | Parses Python files with `ast` (no code is executed) to find HTTP calls, resolves static URLs, constants, f-strings and `params=` dicts, and matches them to API changes. |
 | `app/url_resolver.py` | Works out request URLs, including ones that contain variables. |
+| `app/servers.py` | Reads server addresses, so a base path such as `/v1` is matched. |
 | `app/schema_resolver.py` | Follows `$ref` and flattens nested schemas into names like `address.city` and `tags[]`. |
 | `app/unchecked.py` | Lists everything ChangePilot could not check. |
 | `app/migration_agent.py` | Turns matched changes into a migration plan with guidance and a structured `patch_action`. |
@@ -245,6 +246,8 @@ ChangePilot/
 - A definition used several times in one request or response is reported at
   the first place it appears.
 - Login and security changes are not compared.
+- Calls to a host the spec does not list are kept but marked "different host",
+  because they may be a test server.
 - There is no web UI yet — see the [roadmap](ROADMAP.md).
 
 ## Roadmap

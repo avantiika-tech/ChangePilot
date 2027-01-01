@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlparse
 
+from app.servers import is_other_host, make_base_path_regex, make_path_regex
 from app.url_resolver import UNKNOWN, UrlResolver, make_url_pattern
 
 HTTP_METHODS = {
@@ -15,6 +16,12 @@ HTTP_METHODS = {
     "delete",
     "options",
     "head",
+}
+
+# Names that hold plain data, so `.get("/x")` on them is not a request.
+DATA_NAMES = {
+    "cache", "config", "cookies", "data", "environ", "headers", "kwargs",
+    "mapping", "params", "payload", "settings",
 }
 
 IGNORED_DIRS = {
@@ -61,6 +68,21 @@ def _get_url_argument(node: ast.Call) -> ast.AST | None:
 
     return None
 
+
+def _is_request(node: ast.Call, text: str, resolver: UrlResolver) -> bool:
+    """Return False for look-alikes such as dict.get() and @app.get()."""
+    if resolver.is_decorator(node):
+        return False
+
+    # A full web address is always treated as a request.
+    if re.match(r"https?://", text) or not isinstance(node.func, ast.Attribute):
+        return True
+
+    owner = node.func.value
+    name = _get_call_name(owner).rsplit(".", 1)[-1].lower()
+    return name not in DATA_NAMES and not resolver.holds_data(owner)
+
+
 def _extract_http_method(node: ast.Call) -> str | None:
     """Extract the HTTP method represented by a common HTTP call."""
     call_name = _get_call_name(node.func)
@@ -102,14 +124,23 @@ def _extract_static_params(node: ast.Call) -> dict[str, Any] | None:
     return None
 
 
-def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
-    """Analyze a Python file and find statically identifiable HTTP calls."""
+def analyze_python_file(
+    file_path: str | Path,
+    unreadable: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Analyze a Python file and find statically identifiable HTTP calls.
+
+    Files that cannot be read are added to `unreadable`, if it is given.
+    """
     path = Path(file_path)
 
     try:
-        source = path.read_text(encoding="utf-8")
+        source = path.read_text(encoding="utf-8-sig")
         tree = ast.parse(source, filename=str(path))
-    except (OSError, SyntaxError, UnicodeDecodeError):
+    except (OSError, SyntaxError, ValueError):
+        if unreadable is not None:
+            unreadable.append(str(path))
         return []
 
     resolver = UrlResolver(tree)
@@ -125,6 +156,8 @@ def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
 
         argument = _get_url_argument(node)
         text = UNKNOWN if argument is None else resolver.resolve(argument)
+        if not _is_request(node, text, resolver):
+            continue
         url = None if UNKNOWN in text else text
 
         finding = {
@@ -147,8 +180,11 @@ def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
         findings.append(finding)
 
     return findings
+
+
 def analyze_python_project(
     project_path: str | Path,
+    unreadable: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Analyze Python files throughout a project, skipping common generated folders."""
     root = Path(project_path)
@@ -161,7 +197,7 @@ def analyze_python_project(
         if any(part in IGNORED_DIRS for part in file_path.parts):
             continue
 
-        findings.extend(analyze_python_file(file_path))
+        findings.extend(analyze_python_file(file_path, unreadable))
 
     return findings
 
@@ -169,18 +205,19 @@ def analyze_python_project(
 def match_changes_to_calls(
     changes: list[dict[str, Any]],
     findings: list[dict[str, Any]],
+    servers: set[tuple[str, str]] = frozenset(),
 ) -> list[dict[str, Any]]:
     """Match API changes to Python calls using method, path, and query parameters."""
     results = []
+    base_path = make_base_path_regex(servers)
 
     for change in changes:
         method = change.get("method", "").upper()
         api_path = change.get("path", "")
         evidence = change.get("evidence", {})
 
-        escaped_path = re.escape(api_path)
-        pattern = re.sub(r"\\\{[^/]+\\\}", r"[^/]+", escaped_path)
-        pattern = f"^{pattern.rstrip('/')}/?$"
+        pattern = make_path_regex(api_path).rstrip("/")
+        pattern = f"^{base_path}{pattern}/?$"
 
         affected_calls = []
 
@@ -209,6 +246,9 @@ def match_changes_to_calls(
                     "matched_request_path": parsed_url.path,
                 },
             }
+
+            if is_other_host(parsed_url.netloc, servers):
+                affected_call["different_host"] = True
 
             parameter_evidence = change.get("evidence", {})
 

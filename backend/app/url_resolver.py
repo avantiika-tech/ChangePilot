@@ -94,6 +94,42 @@ class UrlResolver:
             return self._resolve_name(name, parent) + self.resolve(parent.value)
         return UNKNOWN
 
+    def is_decorator(self, node: ast.AST) -> bool:
+        """Return True for calls such as @app.get("/users")."""
+        return self.parents.get(node, (None, ""))[1] == "decorator_list"
+
+    def holds_data(self, node: ast.AST) -> bool:
+        """Return True if a value is clearly a dictionary, not a client."""
+        if isinstance(node, (ast.Dict, ast.DictComp)):
+            return True
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                return node.func.id == "dict"
+            return isinstance(node.func, ast.Attribute) and (
+                node.func.attr == "json"
+            )
+        if not isinstance(node, ast.Name):
+            return False
+
+        scope = self._scope(node)
+        while node.id not in self.bindings.get(scope, {}):
+            if scope not in self.parents:
+                return False
+            scope = self._scope(scope)
+
+        # Every value the name can have must be a dictionary.
+        for target in self.bindings[scope][node.id]:
+            parent = self.parents[target][0]
+            value = getattr(parent, "value", None)
+            if (
+                not isinstance(parent, (ast.Assign, ast.AnnAssign))
+                or value is None
+                or isinstance(value, ast.Name)
+                or not self.holds_data(value)
+            ):
+                return False
+        return True
+
     def resolve(self, node: ast.AST) -> str:
         """Return the string, with UNKNOWN for parts that are not fixed."""
         if isinstance(node, ast.Constant):

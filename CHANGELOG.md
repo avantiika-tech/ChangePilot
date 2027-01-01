@@ -18,6 +18,11 @@ first release.
 - "Not checked" warnings in the report for anything ChangePilot could not
   check or explain.
 - URLs containing variables are now matched to API endpoints.
+- Server base paths such as `/v1` are matched, a changed server address is
+  reported, and calls to other hosts are marked.
+- Look-alikes such as `dict.get("/x")` and `@app.get("/x")` are no longer
+  counted as requests.
+- Python files that start with a BOM are read, and unreadable files are listed.
 - `$ref` definitions, nested objects, list items and `allOf` are now compared,
   and a request body that became required is reported.
   

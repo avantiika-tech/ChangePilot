@@ -4,6 +4,7 @@ from typing import Any
 
 from app.diff_engine import get_operations, get_parameters
 from app.schema_resolver import ROOT, SchemaPair, find_refs, follow
+from app.servers import get_servers
 
 
 HTTP_CLIENT_WORDS = ("requests", "httpx", "aiohttp", "session", "client")
@@ -93,10 +94,22 @@ def find_unchecked(
     old_spec: dict[str, Any],
     new_spec: dict[str, Any],
     findings: list[dict[str, Any]],
+    unreadable: list[str] = (),
 ) -> list[str]:
     """Return plain-language warnings about anything that was not checked."""
     warnings = []
     specs = (old_spec, new_spec)
+
+    old_servers, new_servers = (
+        sorted(host + path for host, path in get_servers(spec))
+        for spec in specs
+    )
+    if old_servers != new_servers:
+        warnings.append(
+            "The server address changed from "
+            f"{_shorten(old_servers) or 'none'} to "
+            f"{_shorten(new_servers) or 'none'}. Check the base URL in your code."
+        )
 
     if any("swagger" in spec for spec in specs):
         warnings.append(
@@ -133,6 +146,12 @@ def find_unchecked(
         )
     ):
         warnings.append("Login and security changes were not checked.")
+
+    if unreadable:
+        warnings.append(
+            f"{len(unreadable)} Python file(s) could not be read: "
+            f"{_shorten(list(unreadable))}."
+        )
 
     unresolved = [
         f"{item['file']}:{item['line']}"

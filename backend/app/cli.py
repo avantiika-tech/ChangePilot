@@ -100,6 +100,11 @@ def _format_analysis(report: dict[str, Any], project: Path) -> str:
                 lines.append(
                     f"     - {location}:{call.get('line')}  "
                     f"{call.get('call', '')}({call.get('url') or '<dynamic url>'})"
+                    + (
+                        "  [different host - is this the same API?]"
+                        if call.get("different_host")
+                        else ""
+                    )
                 )
         else:
             lines.append("   Affected code: none found")
