@@ -71,7 +71,8 @@ def resolve_operation(
         resolved["requestBody"] = follow(spec, resolved["requestBody"])
     if isinstance(resolved.get("responses"), dict):
         resolved["responses"] = {
-            status: follow(spec, response)
+            # YAML reads 200 as a number and "200" as text.
+            str(status): follow(spec, response)
             for status, response in resolved["responses"].items()
         }
     return resolved

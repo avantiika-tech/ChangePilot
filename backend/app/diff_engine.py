@@ -1,4 +1,6 @@
 
+import json
+
 import yaml
 
 from app.schema_resolver import SchemaPair, resolve_operation, resolve_parameters
@@ -13,7 +15,15 @@ HTTP_METHODS = {
 def load_spec(file_path):
     """Load and minimally validate an OpenAPI specification."""
     with open(file_path, "r", encoding="utf-8") as file:
-        spec = yaml.safe_load(file)
+        text = file.read()
+
+    # JSON and the C version of the YAML reader are many times faster.
+    try:
+        spec = json.loads(text)
+    except ValueError:
+        spec = yaml.load(
+            text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        )
 
     if not isinstance(spec, dict) or not isinstance(spec.get("paths"), dict):
         raise ValueError(
@@ -635,10 +645,16 @@ def compare_specs(old_spec, new_spec):
             new_format = new_schema.get("format")
 
             if old_format != new_format:
+                # Going from "integer" to "integer, int64" only adds detail.
+                adds_detail = old_format is None and new_format in {
+                    "int32", "int64", "float", "double",
+                }
+                is_breaking = new_format is not None and not adds_detail
+
                 add_change(
                     changes,
                     "parameter_format_changed",
-                    "high",
+                    "high" if is_breaking else "info",
                     method,
                     path,
                     f"Parameter '{name}' format changed from "
@@ -649,6 +665,7 @@ def compare_specs(old_spec, new_spec):
                         "old_format": old_format,
                         "new_format": new_format,
                     },
+                    breaking=is_breaking,
                 )
 
             # Parameter enum changes, including adding/removing the

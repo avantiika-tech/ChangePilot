@@ -72,7 +72,8 @@ OpenAPI specification and a Python codebase, and it tells you:
 | `added_endpoint` | no |
 | `removed_parameter` / `added_parameter` | depends on requiredness |
 | `parameter_became_required` | yes |
-| `parameter_type_changed` / `parameter_format_changed` | yes |
+| `parameter_type_changed` | yes |
+| `parameter_format_changed` | depends |
 | `parameter_enum_changed` | depends |
 | `parameter_default_changed` | no |
 | `request_body_property_added` / `_removed` / `_type_changed` / `_became_required` | depends |
@@ -113,6 +114,7 @@ pipx install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory
 ```bash
 changepilot analyze old.yaml new.yaml path/to/project          # readable report
 changepilot analyze old.yaml new.yaml path/to/project --json   # full JSON report
+changepilot analyze old.yaml new.yaml path/to/project --all    # every change in full
 changepilot review-patch client.py client_fixed.py             # check a proposed fix
 ```
 

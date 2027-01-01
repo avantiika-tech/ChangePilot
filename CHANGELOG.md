@@ -23,6 +23,12 @@ first release.
 - Look-alikes such as `dict.get("/x")` and `@app.get("/x")` are no longer
   counted as requests.
 - Python files that start with a BOM are read, and unreadable files are listed.
+- The report now leads with breaking changes that hit your code and counts
+  each call once. `--all` shows every change in full.
+- Adding a number format such as `int64` is no longer called breaking.
+- Large specs load several times faster.
+- Checked against two real upgrades: Adyen Checkout v69 to v71 and Twilio
+  2.0.0 to 2.13.0.
 - `$ref` definitions, nested objects, list items and `allOf` are now compared,
   and a request body that became required is reported.
   

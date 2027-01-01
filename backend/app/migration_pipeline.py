@@ -37,6 +37,16 @@ def review_migration_patch(
     }
 
 
+def _count_call_sites(plan: list[dict[str, Any]], breaking_only: bool) -> int:
+    """Count affected calls once each, however many changes hit them."""
+    return len({
+        (call["file"], call["line"], call["call"])
+        for step in plan
+        if step["breaking"] or not breaking_only
+        for call in step["affected_calls"]
+    })
+
+
 def analyze_migration(
     old_spec_path: str | Path,
     new_spec_path: str | Path,
@@ -99,6 +109,8 @@ def analyze_migration(
             "affected_calls": sum(
                 item["potential_impact_count"] for item in matches
             ),
+            "affected_call_sites": _count_call_sites(plan, False),
+            "breaking_call_sites": _count_call_sites(plan, True),
             "migration_recommendations": len(plan),
         },
         "changes": changes,

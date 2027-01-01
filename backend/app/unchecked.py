@@ -3,6 +3,7 @@
 from typing import Any
 
 from app.diff_engine import get_operations, get_parameters
+from app.impact_analyzer import match_changes_to_calls
 from app.schema_resolver import ROOT, SchemaPair, find_refs, follow
 from app.servers import get_servers
 
@@ -26,8 +27,8 @@ def _as_dict(value: Any) -> dict:
 def _find_other_changes(
     old_spec: dict[str, Any],
     new_spec: dict[str, Any],
-) -> list[str]:
-    """Return places with a change that the diff engine does not describe."""
+) -> list[tuple[str, str, str]]:
+    """Return (method, path, part) of changes the diff engine cannot describe."""
     places = []
     schemas = SchemaPair(old_spec, new_spec)
     old_operations = get_operations(old_spec)
@@ -35,7 +36,7 @@ def _find_other_changes(
 
     for key in sorted(old_operations.keys() & new_operations.keys()):
         old, new = old_operations[key], new_operations[key]
-        label = f"{key[0].upper()} {key[1]}"
+        endpoint = (key[0].upper(), key[1])
 
         old_parameters, new_parameters = get_parameters(old), get_parameters(new)
         for parameter in old_parameters.keys() & new_parameters.keys():
@@ -50,7 +51,7 @@ def _find_other_changes(
                 for parameters in (old_parameters, new_parameters)
             )
             if not schemas.same(old_rest, new_rest):
-                places.append(f"{label} parameter {parameter[1]}")
+                places.append((*endpoint, f"parameter {parameter[1]}"))
 
         pairs = [("request", old.get("requestBody"), new.get("requestBody"))]
         old_responses = _as_dict(old.get("responses"))
@@ -65,7 +66,7 @@ def _find_other_changes(
             new_content = _as_dict(_as_dict(new_part).get("content"))
 
             if old_content.keys() != new_content.keys():
-                places.append(f"{label} {part} content type")
+                places.append((*endpoint, f"{part} content type"))
 
             for media_type in old_content.keys() & new_content.keys():
                 schemas.other_changes = []
@@ -83,7 +84,7 @@ def _find_other_changes(
                         and name in new_flat["properties"]
                     ]
                 places += [
-                    f"{label} {part}" + ("" if name == ROOT else f" {name}")
+                    (*endpoint, part + ("" if name == ROOT else f" {name}"))
                     for name in fields
                 ]
 
@@ -130,11 +131,32 @@ def find_unchecked(
         )
 
     other_changes = _find_other_changes(old_spec, new_spec)
-    if other_changes:
+    used = [
+        place
+        for place in other_changes
+        if match_changes_to_calls(
+            [{"method": place[0], "path": place[1]}],
+            findings,
+            get_servers(old_spec) | get_servers(new_spec),
+        )[0]["affected_calls"]
+    ]
+    unused = [place for place in other_changes if place not in used]
+    reason = (
+        "changed in a way ChangePilot does not explain, such as allowed "
+        "values, formats, limits or alternatives"
+    )
+    if used:
+        # These matter most, so list every one of them.
         warnings.append(
-            f"{len(other_changes)} place(s) changed in a way ChangePilot does "
-            "not explain, such as allowed values, formats, limits or "
-            f"alternatives: {_shorten(other_changes)}."
+            f"YOUR CODE calls endpoints where {len(used)} place(s) {reason}: "
+            + ", ".join(" ".join(place) for place in used)
+            + "."
+        )
+    if unused:
+        warnings.append(
+            f"{len(unused)} place(s) your code does not seem to call {reason}: "
+            + _shorten([" ".join(place) for place in unused])
+            + "."
         )
 
     if any(

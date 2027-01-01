@@ -43,30 +43,33 @@ You need the **old** and **new** spec files (YAML or JSON).
 ## 3. Run the analysis
 
 ```bash
-changepilot analyze OLD_SPEC NEW_SPEC PROJECT_DIR --json --fail-on never
+changepilot analyze OLD_SPEC NEW_SPEC PROJECT_DIR --fail-on never
 ```
 
 `PROJECT_DIR` is the Python code that calls the API (default: current
-directory). Use `--json` so you can read the full report. Exit code `2`
-means bad input (missing file, invalid spec); report the error message.
+directory). Exit code `2` means bad input (missing file, invalid spec);
+report the error message.
 
-The JSON report contains:
-- `summary`: counts of changes, breaking changes and affected calls
-- `migration_plan`: one entry per change, with `change_type`, `breaking`,
-- `not_checked`: plain-language warnings about anything ChangePilot could not
-  check. Always tell the user about these. If this list is not empty, never
-  say that nothing breaks.
-  `method`, `path`, `summary`, `evidence`, `affected_calls`
-  (each with `file` and `line`), `recommendation` and `patch_action`
+The report lists, in this order:
+- `NOT CHECKED`: what ChangePilot could not check. Always tell the user about
+  these, above all any line starting with "YOUR CODE". If this section is
+  present, never say that nothing breaks.
+- Breaking changes that hit the user's code, in full, with `file:line`.
+- Other breaking changes, one line each.
+- The number of non-breaking changes. Add `--all` only if the user wants them.
+
+Use `--json` only when a program needs the result. On large APIs it is too
+long to read.
 
 ## 4. Report to the user
 
 Lead with what matters:
 1. Breaking changes that hit their code: each with `file:line`, what changed
-   (quote the `evidence`) and the recommendation.
-2. Breaking changes with no affected calls found. Say these may still matter,
-   because ChangePilot cannot see dynamically built URLs.
-3. Non-breaking changes, briefly.
+   and the recommendation.
+2. Anything under `NOT CHECKED` that concerns their code.
+3. Breaking changes with no affected calls found, briefly. Say these may still
+   matter if some calls could not be matched.
+4. How many non-breaking changes there are.
 
 Open each affected file at the reported line and describe the actual call
 in context, rather than repeating the report verbatim.
@@ -101,11 +104,11 @@ running the project's tests.
 - Python client code only.
 - URLs containing variables are matched by their fixed parts and shown with
   `{*}` for the unknown part. Calls whose path is completely unknown are
-  listed in `not_checked`.
-- A call marked `different_host` goes to a host the spec does not list. Ask the
+  listed in `NOT CHECKED`.
+- A call marked "different host" goes to a host the spec does not list. Ask the
   user whether it is the same API, for example a test server.
 - Nested fields are shown as `address.city`, list items as `tags[]` and the
   whole body as `(body)`.
 - `$ref` definitions in other files, and changes to allowed values, formats,
-  limits or `oneOf`/`anyOf` in bodies, are only listed in `not_checked`.
+  limits or `oneOf`/`anyOf` in bodies, are only listed in `NOT CHECKED`.
 - `httpx`/`aiohttp` sessions with a `base_url` are not yet resolved.

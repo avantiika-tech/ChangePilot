@@ -49,7 +49,47 @@ def _display_path(file_path: str | None, project: Path) -> str:
         return Path(file_path).as_posix()
 
 
-def _format_analysis(report: dict[str, Any], project: Path) -> str:
+def _format_step(
+    number: int,
+    step: dict[str, Any],
+    project: Path,
+) -> list[str]:
+    """Describe one API change in full."""
+    tag = "BREAKING" if step["breaking"] else "non-breaking"
+    lines = [
+        f"{number}. [{tag}] {step['method']} {step['path']} "
+        f"- {step['change_type']}",
+        f"   {step['summary']}",
+    ]
+
+    if step["affected_calls"]:
+        lines.append("   Affected code:")
+        for call in step["affected_calls"]:
+            location = _display_path(call.get("file"), project)
+            note = (
+                "  [different host - is this the same API?]"
+                if call.get("different_host")
+                else ""
+            )
+            lines.append(
+                f"     - {location}:{call.get('line')}  "
+                f"{call.get('call', '')}({call.get('url') or '<dynamic url>'})"
+                f"{note}"
+            )
+    else:
+        lines.append("   Affected code: none found")
+
+    lines.append(f"   Action: {step['patch_action']}")
+    lines.append(f"   {step['recommendation']}")
+    lines.append("")
+    return lines
+
+
+def _format_analysis(
+    report: dict[str, Any],
+    project: Path,
+    show_all: bool = False,
+) -> str:
     summary = report["summary"]
     plan = report["migration_plan"]
 
@@ -58,7 +98,8 @@ def _format_analysis(report: dict[str, Any], project: Path) -> str:
         "",
         f"  API changes:        {summary['total_changes']}",
         f"  Breaking changes:   {summary['breaking_changes']}",
-        f"  Affected calls:     {summary['affected_calls']}",
+        f"  Affected calls:     {summary['affected_call_sites']} "
+        f"({summary['breaking_call_sites']} by breaking changes)",
         "",
     ]
 
@@ -85,33 +126,40 @@ def _format_analysis(report: dict[str, Any], project: Path) -> str:
         ),
     )
 
-    for index, step in enumerate(ordered, start=1):
-        tag = "BREAKING" if step["breaking"] else "non-breaking"
-        lines.append(
-            f"{index}. [{tag}] {step['method']} {step['path']} "
-            f"- {step['change_type']}"
-        )
-        lines.append(f"   {step['summary']}")
+    detailed = [
+        step
+        for step in ordered
+        if show_all or (step["breaking"] and step["affected_calls"])
+    ]
+    for number, step in enumerate(detailed, start=1):
+        lines.extend(_format_step(number, step, project))
 
-        if step["affected_calls"]:
-            lines.append("   Affected code:")
-            for call in step["affected_calls"]:
-                location = _display_path(call.get("file"), project)
-                lines.append(
-                    f"     - {location}:{call.get('line')}  "
-                    f"{call.get('call', '')}({call.get('url') or '<dynamic url>'})"
-                    + (
-                        "  [different host - is this the same API?]"
-                        if call.get("different_host")
-                        else ""
-                    )
-                )
-        else:
-            lines.append("   Affected code: none found")
+    if not show_all:
+        if not detailed:
+            lines.append("No breaking changes found in the calls in your code.")
+            lines.append("")
 
-        lines.append(f"   Action: {step['patch_action']}")
-        lines.append(f"   {step['recommendation']}")
-        lines.append("")
+        others = [
+            step
+            for step in ordered
+            if step["breaking"] and not step["affected_calls"]
+        ]
+        if others:
+            lines.append("Other breaking changes (no matching call found):")
+            lines.extend(
+                f"  - {step['method']} {step['path']}: {step['summary']}"
+                for step in others
+            )
+            lines.append("")
+
+        quiet = [step for step in ordered if not step["breaking"]]
+        if quiet:
+            touching = sum(1 for step in quiet if step["affected_calls"])
+            lines.append(
+                f"{len(quiet)} non-breaking change(s) not shown, {touching} on "
+                "endpoints your code calls. Use --all to see everything."
+            )
+            lines.append("")
 
     lines.append(
         "ChangePilot never edits your code. Review each recommendation "
@@ -156,7 +204,7 @@ def _run_analyze(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(report, indent=2, default=str))
     else:
-        print(_format_analysis(report, project))
+        print(_format_analysis(report, project, args.all))
 
     return EXIT_FINDINGS if _should_fail(report, args.fail_on) else EXIT_OK
 
@@ -230,6 +278,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument(
         "--json", action="store_true", help="Print the full report as JSON."
+    )
+    analyze.add_argument(
+        "--all",
+        action="store_true",
+        help="Describe every change, including non-breaking ones.",
     )
     analyze.add_argument(
         "--fail-on",
