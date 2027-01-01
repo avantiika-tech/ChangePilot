@@ -62,8 +62,18 @@ def _format_analysis(report: dict[str, Any], project: Path) -> str:
         "",
     ]
 
+    not_checked = report["not_checked"]
+    if not_checked:
+        lines.append("NOT CHECKED - review these yourself:")
+        lines.extend(f"  - {warning}" for warning in not_checked)
+        lines.append("")
+
     if not plan:
-        lines.append("No API changes detected between the two specs.")
+        lines.append(
+            "No API changes detected in the parts that were checked."
+            if not_checked
+            else "No API changes detected between the two specs."
+        )
         return "\n".join(lines)
 
     # Show breaking changes and anything touching code first.

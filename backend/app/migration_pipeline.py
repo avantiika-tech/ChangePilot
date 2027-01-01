@@ -8,7 +8,7 @@ from app.migration_agent import generate_migration_plan
 from app.patch_generator import create_patch_preview
 from app.patch_policy import check_patch_policy
 from app.patch_verifier import verify_python_patch
-
+from app.unchecked import find_unchecked
 
 def review_migration_patch(
     original_code: str,
@@ -101,6 +101,7 @@ def analyze_migration(
         "changes": changes,
         "impact_analysis": matches,
         "migration_plan": plan,
+        "not_checked": find_unchecked(old_spec, new_spec, findings),   
     }
 
     if patch_review is not None:
