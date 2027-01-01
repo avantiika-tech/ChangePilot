@@ -16,9 +16,9 @@ Run `changepilot --version`. If the command is missing, install it in an
 isolated environment so it does not touch the user's project dependencies:
 
 ```bash
-pipx install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory=backend"
+pipx install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.0#subdirectory=backend"
 # or, with uv:
-uv tool install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory=backend"
+uv tool install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.0#subdirectory=backend"
 ```
 Do not compare the specs by hand instead of running ChangePilot. If it is not
 installed, ask to install it before giving any results. If the user declines,
@@ -27,6 +27,10 @@ you may compare by hand, but say clearly that ChangePilot was not used.
 Ask before installing. If neither `pipx` nor `uv` is available, tell the user
 and suggest installing one of them rather than installing into the project's
 own environment.
+
+The install downloads ChangePilot v0.1.0 (MIT license) from GitHub and its one
+dependency, PyYAML, from PyPI. Tell the user this when you ask. After that,
+ChangePilot works offline: it sends nothing anywhere and needs no API keys.
 
 ## 2. Find the two specs
 

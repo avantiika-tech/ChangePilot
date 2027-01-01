@@ -7,6 +7,10 @@ first release.
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
+First release.
+
 ### Added
 - `changepilot` command line tool with `analyze` (readable or `--json`
   output, `--fail-on breaking|affected|never` exit codes for CI) and
@@ -48,8 +52,8 @@ first release.
 
 ## Development log
 
-ChangePilot has not had a tagged release yet. This is what has been built
-so far, taken from the commit history.
+This is how ChangePilot was built before its first release, taken from the
+commit history.
 
 ### 2026-10-19 — Deeper diffing, smarter impact analysis, patch actions
 - Impact analysis resolves more real-world URLs: module-level constants,

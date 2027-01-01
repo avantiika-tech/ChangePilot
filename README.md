@@ -108,7 +108,7 @@ Install the `changepilot` command from the `backend/` directory:
 ```bash
 pip install .
 # or, isolated from your other projects:
-pipx install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory=backend"
+pipx install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.0#subdirectory=backend"
 ```
 
 ```bash
