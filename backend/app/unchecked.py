@@ -2,32 +2,91 @@
 
 from typing import Any
 
+from app.diff_engine import get_operations, get_parameters
+from app.schema_resolver import ROOT, SchemaPair, find_refs, follow
 
-COMBINED_SCHEMAS = {"allOf", "oneOf", "anyOf"}
+
 HTTP_CLIENT_WORDS = ("requests", "httpx", "aiohttp", "session", "client")
 
-
-def _walk(node: Any):
-    """Yield every dictionary inside a spec section."""
-    if isinstance(node, dict):
-        yield node
-        for value in node.values():
-            yield from _walk(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from _walk(value)
+# Parameter schema keys that the diff engine already compares.
+PARAMETER_KEYS = {"type", "format", "enum", "default"}
 
 
-def _is_nested(schema: dict[str, Any]) -> bool:
-    """Return True if a schema has details below its top-level properties."""
-    if COMBINED_SCHEMAS & schema.keys() or "items" in schema:
-        return True
+def _shorten(items: list[str]) -> str:
+    """List the first five items and count the rest."""
+    extra = len(items) - 5
+    return ", ".join(items[:5]) + (f" and {extra} more" if extra > 0 else "")
 
-    properties = schema.get("properties")
-    return isinstance(properties, dict) and any(
-        isinstance(value, dict) and "properties" in value
-        for value in properties.values()
-    )
+
+def _as_dict(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _find_other_changes(
+    old_spec: dict[str, Any],
+    new_spec: dict[str, Any],
+) -> list[str]:
+    """Return places with a change that the diff engine does not describe."""
+    places = []
+    schemas = SchemaPair(old_spec, new_spec)
+    old_operations = get_operations(old_spec)
+    new_operations = get_operations(new_spec)
+
+    for key in sorted(old_operations.keys() & new_operations.keys()):
+        old, new = old_operations[key], new_operations[key]
+        label = f"{key[0].upper()} {key[1]}"
+
+        old_parameters, new_parameters = get_parameters(old), get_parameters(new)
+        for parameter in old_parameters.keys() & new_parameters.keys():
+            old_rest, new_rest = (
+                {
+                    name: value
+                    for name, value in _as_dict(
+                        parameters[parameter].get("schema")
+                    ).items()
+                    if name not in PARAMETER_KEYS
+                }
+                for parameters in (old_parameters, new_parameters)
+            )
+            if not schemas.same(old_rest, new_rest):
+                places.append(f"{label} parameter {parameter[1]}")
+
+        pairs = [("request", old.get("requestBody"), new.get("requestBody"))]
+        old_responses = _as_dict(old.get("responses"))
+        new_responses = _as_dict(new.get("responses"))
+        for status in old_responses.keys() & new_responses.keys():
+            pairs.append(
+                (f"response {status}", old_responses[status], new_responses[status])
+            )
+
+        for part, old_part, new_part in pairs:
+            old_content = _as_dict(_as_dict(old_part).get("content"))
+            new_content = _as_dict(_as_dict(new_part).get("content"))
+
+            if old_content.keys() != new_content.keys():
+                places.append(f"{label} {part} content type")
+
+            for media_type in old_content.keys() & new_content.keys():
+                schemas.other_changes = []
+                old_flat, new_flat = schemas.flatten(
+                    _as_dict(_as_dict(old_content[media_type]).get("schema")),
+                    _as_dict(_as_dict(new_content[media_type]).get("schema")),
+                )
+                fields = schemas.other_changes
+                if part != "request":
+                    # A response field that may now be missing.
+                    fields += [
+                        name
+                        for name in old_flat["required"]
+                        if name not in new_flat["required"]
+                        and name in new_flat["properties"]
+                    ]
+                places += [
+                    f"{label} {part}" + ("" if name == ROOT else f" {name}")
+                    for name in fields
+                ]
+
+    return sorted(set(places))
 
 
 def find_unchecked(
@@ -38,7 +97,6 @@ def find_unchecked(
     """Return plain-language warnings about anything that was not checked."""
     warnings = []
     specs = (old_spec, new_spec)
-    sections = [part for spec in specs for part in _walk(spec["paths"])]
 
     if any("swagger" in spec for spec in specs):
         warnings.append(
@@ -46,20 +104,33 @@ def find_unchecked(
             "changes may be missed."
         )
 
-    if any("$ref" in part for part in sections):
+    missing = sorted(
+        ref
+        for spec in specs
+        for ref in find_refs(spec)
+        if "$ref" in _as_dict(follow(spec, {"$ref": ref}))
+    )
+    if missing:
         warnings.append(
-            "The specs use $ref. Changes inside referenced definitions "
-            "were not checked."
+            "Some $ref definitions are in other files or missing, so they "
+            f"were not checked: {_shorten(list(dict.fromkeys(missing)))}."
         )
 
-    if any(_is_nested(part) for part in sections):
+    other_changes = _find_other_changes(old_spec, new_spec)
+    if other_changes:
         warnings.append(
-            "The specs use nested, array or combined schemas. Changes "
-            "inside them were not checked."
+            f"{len(other_changes)} place(s) changed in a way ChangePilot does "
+            "not explain, such as allowed values, formats, limits or "
+            f"alternatives: {_shorten(other_changes)}."
         )
 
     if any(
-        "security" in part for part in (old_spec, new_spec, *sections)
+        "security" in part
+        for part in (
+            *specs,
+            *get_operations(old_spec).values(),
+            *get_operations(new_spec).values(),
+        )
     ):
         warnings.append("Login and security changes were not checked.")
 
@@ -67,19 +138,17 @@ def find_unchecked(
         f"{item['file']}:{item['line']}"
         for item in findings
         if item.get("url") is None
-               and item.get("url_pattern") is None
-       and any(
+        and item.get("url_pattern") is None
+        and any(
             word in item.get("call", "").lower()
             for word in HTTP_CLIENT_WORDS
         )
     ]
     if unresolved:
-        shown = ", ".join(unresolved[:5])
-        extra = len(unresolved) - 5
-        more = f" and {extra} more" if extra > 0 else ""
         warnings.append(
             f"{len(unresolved)} HTTP call(s) could not be matched because "
-            f"the URL is built while the code runs: {shown}{more}."
+            "the URL is built while the code runs: "
+            f"{_shorten(unresolved)}."
         )
 
     return warnings

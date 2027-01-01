@@ -32,8 +32,8 @@ Goal: someone can try ChangePilot on their own project in five minutes.
 
 ## Milestone 2 — Deeper spec understanding (v0.2)
 
-- [ ] Resolve `$ref` components in parameters, request bodies and responses
-- [ ] Compare nested object properties and arrays, not just the top level
+- [x] Resolve `$ref` components in parameters, request bodies and responses
+- [x] Compare nested object properties and arrays, not just the top level
 - [ ] Detect header and cookie parameter changes and authentication/security
       scheme changes
 - [ ] Support JSON specs and OpenAPI 3.0 / Swagger 2.0 inputs

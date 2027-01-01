@@ -102,6 +102,8 @@ running the project's tests.
 - URLs containing variables are matched by their fixed parts and shown with
   `{*}` for the unknown part. Calls whose path is completely unknown are
   listed in `not_checked`.
-- `$ref` schemas and nested object properties are not compared yet; body
-  comparison is top-level and inline.
+- Nested fields are shown as `address.city`, list items as `tags[]` and the
+  whole body as `(body)`.
+- `$ref` definitions in other files, and changes to allowed values, formats,
+  limits or `oneOf`/`anyOf` in bodies, are only listed in `not_checked`.
 - `httpx`/`aiohttp` sessions with a `base_url` are not yet resolved.

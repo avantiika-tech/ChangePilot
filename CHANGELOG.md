@@ -15,9 +15,11 @@ first release.
 - `backend/pyproject.toml`, so `pip install .` installs the command.
 - Agent skill in `skill/changepilot/SKILL.md`.
 - CLI tests (`tests/test_cli.py`).
-- "Not checked" warnings in the report for `$ref`, nested schemas, security,
-  Swagger 2.0 and URLs built while the code runs.
-  - URLs containing variables are now matched to API endpoints.
+- "Not checked" warnings in the report for anything ChangePilot could not
+  check or explain.
+- URLs containing variables are now matched to API endpoints.
+- `$ref` definitions, nested objects, list items and `allOf` are now compared,
+  and a request body that became required is reported.
   
 ### Changed
 - Removed the duplicated patch-input validation in `analyze_migration`.

@@ -19,11 +19,6 @@ def test_warns_about_ref():
     assert "$ref" in find_unchecked(make_spec(), spec, [])[0]
 
 
-def test_warns_about_arrays():
-    spec = make_spec(body({"type": "array", "items": {"type": "string"}}))
-    assert "nested" in find_unchecked(spec, spec, [])[0]
-
-
 def test_warns_about_swagger_and_security():
     spec = {"swagger": "2.0", "paths": {}, "security": [{"key": []}]}
     assert len(find_unchecked(spec, spec, [])) == 2

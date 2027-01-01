@@ -53,6 +53,9 @@ OpenAPI specification and a Python codebase, and it tells you:
 | --- | --- |
 | `app/diff_engine.py` | Loads OpenAPI YAML and compares two versions operation by operation. |
 | `app/impact_analyzer.py` | Parses Python files with `ast` (no code is executed) to find HTTP calls, resolves static URLs, constants, f-strings and `params=` dicts, and matches them to API changes. |
+| `app/url_resolver.py` | Works out request URLs, including ones that contain variables. |
+| `app/schema_resolver.py` | Follows `$ref` and flattens nested schemas into names like `address.city` and `tags[]`. |
+| `app/unchecked.py` | Lists everything ChangePilot could not check. |
 | `app/migration_agent.py` | Turns matched changes into a migration plan with guidance and a structured `patch_action`. |
 | `app/patch_generator.py` | Builds a unified diff preview of a proposed change. |
 | `app/patch_verifier.py` | Checks that proposed Python code is syntactically valid, without running it. |
@@ -235,8 +238,13 @@ ChangePilot/
 - URLs containing variables are matched by their fixed parts, so
   `f"{BASE}/users/{user_id}"` matches `/users/{id}`. Calls whose path is
   completely unknown are listed under "NOT CHECKED".
-- `$ref` schemas and nested object properties are not yet compared; body
-  comparison is top-level and inline.
+- `$ref` is followed inside one file. Definitions in other files are listed
+  under "NOT CHECKED".
+- Changes to allowed values, formats, limits or `oneOf`/`anyOf` inside request
+  and response bodies are listed under "NOT CHECKED", not explained.
+- A definition used several times in one request or response is reported at
+  the first place it appears.
+- Login and security changes are not compared.
 - There is no web UI yet — see the [roadmap](ROADMAP.md).
 
 ## Roadmap

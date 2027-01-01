@@ -1,6 +1,8 @@
 
 import yaml
 
+from app.schema_resolver import SchemaPair, resolve_operation, resolve_parameters
+
 
 HTTP_METHODS = {
     "get", "post", "put", "patch",
@@ -29,9 +31,9 @@ def get_operations(spec):
         if not isinstance(path_item, dict):
             continue
 
-        path_parameters = path_item.get("parameters", [])
-        if not isinstance(path_parameters, list):
-            path_parameters = []
+        path_parameters = resolve_parameters(
+            spec, path_item.get("parameters", [])
+        )
 
         for method, details in path_item.items():
             if (
@@ -40,7 +42,7 @@ def get_operations(spec):
                 and isinstance(details, dict)
             ):
                 operations[(method.lower(), path)] = {
-                    **details,
+                    **resolve_operation(spec, details),
                     "_path_parameters": path_parameters,
                 }
 
@@ -320,6 +322,7 @@ def compare_specs(old_spec, new_spec):
     new_operations = get_operations(new_spec)
 
     changes = []
+    schemas = SchemaPair(old_spec, new_spec)
 
     # Removed endpoints
     for method, path in sorted(
@@ -414,6 +417,10 @@ def compare_specs(old_spec, new_spec):
                     if not isinstance(new_schema, dict):
                         continue
 
+                    old_schema, new_schema = schemas.flatten(
+                        old_schema, new_schema
+                    )
+
                     if (
                         old_schema.get("type") == "object"
                         and new_schema.get("type") == "object"
@@ -474,6 +481,16 @@ def compare_specs(old_spec, new_spec):
 
                     old_schema = old_media.get("schema", {})
                     new_schema = new_media.get("schema", {})
+
+                    if isinstance(old_schema, dict) and isinstance(
+                        new_schema, dict
+                    ):
+                        old_schema, new_schema = schemas.flatten(
+                            old_schema,
+                            new_schema,
+                            old_body.get("required"),
+                            new_body.get("required"),
+                        )
 
                     if (
                         isinstance(old_schema, dict)
