@@ -20,6 +20,9 @@ pipx install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory
 # or, with uv:
 uv tool install "git+https://github.com/avantiika-tech/ChangePilot.git#subdirectory=backend"
 ```
+Do not compare the specs by hand instead of running ChangePilot. If it is not
+installed, ask to install it before giving any results. If the user declines,
+you may compare by hand, but say clearly that ChangePilot was not used.
 
 Ask before installing. If neither `pipx` nor `uv` is available, tell the user
 and suggest installing one of them rather than installing into the project's
@@ -50,6 +53,9 @@ means bad input (missing file, invalid spec); report the error message.
 The JSON report contains:
 - `summary`: counts of changes, breaking changes and affected calls
 - `migration_plan`: one entry per change, with `change_type`, `breaking`,
+- `not_checked`: plain-language warnings about anything ChangePilot could not
+  check. Always tell the user about these. If this list is not empty, never
+  say that nothing breaks.
   `method`, `path`, `summary`, `evidence`, `affected_calls`
   (each with `file` and `line`), `recommendation` and `patch_action`
 
