@@ -69,7 +69,8 @@ OpenAPI specification and a Python codebase, and it tells you:
 | `removed_parameter` / `added_parameter` | depends on requiredness |
 | `parameter_became_required` | yes |
 | `parameter_type_changed` / `parameter_format_changed` | yes |
-| `parameter_enum_changed` / `parameter_default_changed` | depends |
+| `parameter_enum_changed` | depends |
+| `parameter_default_changed` | no |
 | `request_body_property_added` / `_removed` / `_type_changed` / `_became_required` | depends |
 | `response_property_added` / `_removed` / `_type_changed` | depends |
 | `response_status_removed` | yes |
@@ -231,9 +232,9 @@ ChangePilot/
 ## Limitations
 
 - Only Python client code is analyzed.
-- URLs must be statically resolvable (literals, module constants,
-  concatenation, static f-strings). Dynamically built URLs are reported with
-  `url: None`.
+- URLs containing variables are matched by their fixed parts, so
+  `f"{BASE}/users/{user_id}"` matches `/users/{id}`. Calls whose path is
+  completely unknown are listed under "NOT CHECKED".
 - `$ref` schemas and nested object properties are not yet compared; body
   comparison is top-level and inline.
 - There is no web UI yet — see the [roadmap](ROADMAP.md).

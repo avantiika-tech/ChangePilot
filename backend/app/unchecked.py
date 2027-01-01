@@ -67,7 +67,8 @@ def find_unchecked(
         f"{item['file']}:{item['line']}"
         for item in findings
         if item.get("url") is None
-        and any(
+               and item.get("url_pattern") is None
+       and any(
             word in item.get("call", "").lower()
             for word in HTTP_CLIENT_WORDS
         )

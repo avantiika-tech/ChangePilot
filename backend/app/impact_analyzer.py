@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlparse
 
+from app.url_resolver import UNKNOWN, UrlResolver, make_url_pattern
 
 HTTP_METHODS = {
     "get",
@@ -46,108 +47,19 @@ def _get_string_value(node: ast.AST) -> str | None:
     return None
 
 
-def _resolve_string(
-    node: ast.AST,
-    constants: dict[str, str],
-) -> str | None:
-    """Resolve string literals, known constants, concatenation, and static f-strings."""
-    literal = _get_string_value(node)
-    if literal is not None:
-        return literal
+def _get_url_argument(node: ast.Call) -> ast.AST | None:
+    """Return the part of an HTTP call that holds its URL."""
+    method_name = _get_call_name(node.func).rsplit(".", 1)[-1].lower()
+    position = 1 if method_name == "request" else 0
 
-    if isinstance(node, ast.Name):
-        return constants.get(node.id)
+    if len(node.args) > position:
+        return node.args[position]
 
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _resolve_string(node.left, constants)
-        right = _resolve_string(node.right, constants)
-
-        if left is not None and right is not None:
-            return left + right
-
-    if isinstance(node, ast.JoinedStr):
-        parts = []
-
-        for value in node.values:
-            if isinstance(value, ast.Constant) and isinstance(
-                value.value, str
-            ):
-                parts.append(value.value)
-            elif isinstance(value, ast.FormattedValue):
-                if isinstance(value.value, ast.Name):
-                    resolved = constants.get(value.value.id)
-                    if resolved is None:
-                        return None
-                    parts.append(resolved)
-                else:
-                    return None
-            else:
-                return None
-
-        return "".join(parts)
+    for keyword in node.keywords:
+        if keyword.arg in {"url", "uri"}:
+            return keyword.value
 
     return None
-
-
-def _collect_string_constants(tree: ast.AST) -> dict[str, str]:
-    """Collect statically resolvable simple string assignments in source order."""
-    constants: dict[str, str] = {}
-
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
-            continue
-
-        if isinstance(node, ast.Assign):
-            targets = node.targets
-            value = node.value
-        else:
-            targets = [node.target]
-            value = node.value
-
-        if value is None:
-            continue
-
-        resolved = _resolve_string(value, constants)
-        if resolved is None:
-            continue
-
-        for target in targets:
-            if isinstance(target, ast.Name):
-                constants[target.id] = resolved
-
-    return constants
-
-
-def _extract_url(
-    node: ast.Call,
-    constants: dict[str, str],
-) -> str | None:
-    """Extract a statically resolvable URL from a common HTTP call."""
-    call_name = _get_call_name(node.func)
-    method_name = call_name.rsplit(".", 1)[-1].lower()
-
-    if method_name == "request":
-        # Example: requests.request("GET", url)
-        if len(node.args) >= 2:
-            return _resolve_string(node.args[1], constants)
-
-        # Example: requests.request(method="GET", url=url)
-        for keyword in node.keywords:
-            if keyword.arg in {"url", "uri"}:
-                return _resolve_string(keyword.value, constants)
-
-        return None
-
-    if method_name in HTTP_METHODS:
-        if node.args:
-            return _resolve_string(node.args[0], constants)
-
-        for keyword in node.keywords:
-            if keyword.arg in {"url", "uri"}:
-                return _resolve_string(keyword.value, constants)
-
-    return None
-
 
 def _extract_http_method(node: ast.Call) -> str | None:
     """Extract the HTTP method represented by a common HTTP call."""
@@ -172,24 +84,20 @@ def _extract_http_method(node: ast.Call) -> str | None:
     return None
 
 
-def _extract_static_params(
-    node: ast.Call,
-    constants: dict[str, str],
-) -> dict[str, Any] | None:
-    """Extract a statically defined params dictionary from an HTTP call."""
+def _extract_static_params(node: ast.Call) -> dict[str, Any] | None:
+    """Return params written as a dictionary; unknown values become None."""
     for keyword in node.keywords:
-        if keyword.arg != "params":
+        if keyword.arg != "params" or not isinstance(keyword.value, ast.Dict):
             continue
 
-        try:
-            value = ast.literal_eval(keyword.value)
-        except (ValueError, TypeError, SyntaxError):
-            return None
-
-        if isinstance(value, dict):
-            return value
-
-        return None
+        params = {}
+        for key, value in zip(keyword.value.keys, keyword.value.values):
+            if isinstance(key, ast.Constant):
+                try:
+                    params[key.value] = ast.literal_eval(value)
+                except (ValueError, TypeError, SyntaxError):
+                    params[key.value] = None
+        return params
 
     return None
 
@@ -204,7 +112,7 @@ def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
     except (OSError, SyntaxError, UnicodeDecodeError):
         return []
 
-    constants = _collect_string_constants(tree)
+    resolver = UrlResolver(tree)
     findings: list[dict[str, Any]] = []
 
     for node in ast.walk(tree):
@@ -215,7 +123,9 @@ def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
         if method is None:
             continue
 
-        url = _extract_url(node, constants)
+        argument = _get_url_argument(node)
+        text = UNKNOWN if argument is None else resolver.resolve(argument)
+        url = None if UNKNOWN in text else text
 
         finding = {
             "file": str(path),
@@ -225,16 +135,18 @@ def analyze_python_file(file_path: str | Path) -> list[dict[str, Any]]:
             "call": _get_call_name(node.func),
         }
 
+        if url is None:
+            url_pattern = make_url_pattern(text)
+            if url_pattern is not None:
+                finding["url_pattern"] = url_pattern
 
-        params = _extract_static_params(node, constants)
+        params = _extract_static_params(node)
         if params is not None:
             finding["params"] = params
 
         findings.append(finding)
 
     return findings
-
-
 def analyze_python_project(
     project_path: str | Path,
 ) -> list[dict[str, Any]]:
@@ -276,7 +188,7 @@ def match_changes_to_calls(
             if finding.get("method", "").upper() != method:
                 continue
 
-            url = finding.get("url")
+            url = finding.get("url") or finding.get("url_pattern")
             if not isinstance(url, str) or not url:
                 continue
 

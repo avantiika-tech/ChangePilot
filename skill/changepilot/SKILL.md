@@ -99,9 +99,9 @@ running the project's tests.
 ## Limitations to mention when relevant
 
 - Python client code only.
-- URLs must be statically resolvable (string literals, module constants,
-  concatenation, static f-strings). Calls with dynamic URLs show up with
-  `url: null` and cannot be matched.
+- URLs containing variables are matched by their fixed parts and shown with
+  `{*}` for the unknown part. Calls whose path is completely unknown are
+  listed in `not_checked`.
 - `$ref` schemas and nested object properties are not compared yet; body
   comparison is top-level and inline.
 - `httpx`/`aiohttp` sessions with a `base_url` are not yet resolved.

@@ -17,6 +17,7 @@ first release.
 - CLI tests (`tests/test_cli.py`).
 - "Not checked" warnings in the report for `$ref`, nested schemas, security,
   Swagger 2.0 and URLs built while the code runs.
+  - URLs containing variables are now matched to API endpoints.
   
 ### Changed
 - Removed the duplicated patch-input validation in `analyze_migration`.

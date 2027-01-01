@@ -69,8 +69,8 @@ Python 3.10 or newer is required (the code uses `X | None` type hints).
 - Keep each pull request to one logical change.
 - GitHub Actions runs the test suite on every push and pull request; it must
   be green before merging.
-- At least one maintainer review is required. Address feedback with new
-  commits rather than force-pushing during review.
+- Maintainers may push directly to `main` after running the full test suite.
+  Pull requests from other contributors need one maintainer review.
 
 ## Reporting security issues
 
