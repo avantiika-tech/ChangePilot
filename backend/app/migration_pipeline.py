@@ -44,6 +44,7 @@ def _count_call_sites(plan: list[dict[str, Any]], breaking_only: bool) -> int:
         for step in plan
         if step["breaking"] or not breaking_only
         for call in step["affected_calls"]
+        if not (breaking_only and call.get("handled"))
     })
 
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "changepilot"
-version = "0.1.0"
+version = "0.1.1"
 description = "Find which Python HTTP calls break when an OpenAPI spec changes, and get a migration plan."
 readme = "README.md"
 license = { text = "MIT" }

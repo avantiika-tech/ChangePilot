@@ -7,6 +7,13 @@ first release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
+- A call that already follows a change, such as one that now sends a new
+  required parameter, is listed under "Looks already handled" instead of as
+  breaking. `--fail-on affected` no longer fails because of it. Calls stay
+  listed as breaking unless the code clearly shows that they are handled.
+
 ## [0.1.0] - 2027-01-01
 
 First release.

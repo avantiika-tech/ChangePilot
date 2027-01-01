@@ -140,6 +140,9 @@ def generate_migration_plan(
             "evidence": change.get("evidence", {}),
             "affected_calls": affected_calls,
             "affected_call_count": len(affected_calls),
+            "open_call_count": sum(
+                1 for call in affected_calls if not call.get("handled")
+            ),
             "recommendation": recommendation,
             "requires_manual_review": (
                 breaking or change_type == "unknown"

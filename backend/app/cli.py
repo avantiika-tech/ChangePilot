@@ -71,6 +71,8 @@ def _format_step(
                 if call.get("different_host")
                 else ""
             )
+            if call.get("handled"):
+                note += f"  [{call['handled']}]"
             lines.append(
                 f"     - {location}:{call.get('line')}  "
                 f"{call.get('call', '')}({call.get('url') or '<dynamic url>'})"
@@ -122,6 +124,7 @@ def _format_analysis(
         plan,
         key=lambda step: (
             not step["breaking"],
+            step["open_call_count"] == 0,
             step["affected_call_count"] == 0,
         ),
     )
@@ -129,14 +132,30 @@ def _format_analysis(
     detailed = [
         step
         for step in ordered
-        if show_all or (step["breaking"] and step["affected_calls"])
+        if show_all or (step["breaking"] and step["open_call_count"])
     ]
     for number, step in enumerate(detailed, start=1):
         lines.extend(_format_step(number, step, project))
 
     if not show_all:
+        handled = [
+            (step, call)
+            for step in ordered
+            if step["breaking"] and not step["open_call_count"]
+            for call in step["affected_calls"]
+        ]
         if not detailed:
-            lines.append("No breaking changes found in the calls in your code.")
+            kind = "other breaking" if handled else "breaking"
+            lines.append(f"No {kind} changes found in the calls in your code.")
+            lines.append("")
+        if handled:
+            lines.append("Looks already handled (please confirm):")
+            lines.extend(
+                f"  - {_display_path(call.get('file'), project)}:"
+                f"{call.get('line')} {call['handled']}. "
+                f"{step['method']} {step['path']}: {step['summary']}"
+                for step, call in handled
+            )
             lines.append("")
 
         others = [
@@ -174,7 +193,7 @@ def _should_fail(report: dict[str, Any], fail_on: str) -> bool:
         return summary["breaking_changes"] > 0
     if fail_on == "affected":
         return any(
-            step["breaking"] and step["affected_call_count"] > 0
+            step["breaking"] and step["open_call_count"] > 0
             for step in report["migration_plan"]
         )
     return False

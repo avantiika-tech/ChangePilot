@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlparse
 
+from app.sent_values import describe_handled, find_sent_values
 from app.servers import is_other_host, make_base_path_regex, make_path_regex
 from app.url_resolver import UNKNOWN, UrlResolver, make_url_pattern
 
@@ -177,6 +178,7 @@ def analyze_python_file(
         if params is not None:
             finding["params"] = params
 
+        finding["sent"] = find_sent_values(node, text, tree, resolver)
         findings.append(finding)
 
     return findings
@@ -299,6 +301,10 @@ def match_changes_to_calls(
                     else:
                         affected_call["parameter_status"] = "missing_from_literal_url"
                         affected_call["parameter_source"] = None
+
+            handled = describe_handled(change, finding.get("sent"))
+            if handled is not None:
+                affected_call["handled"] = handled
 
             affected_calls.append(affected_call)
 

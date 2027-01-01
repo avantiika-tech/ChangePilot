@@ -12,13 +12,14 @@ the user's code.
 
 ## 1. Make sure the CLI is available
 
-Run `changepilot --version`. If the command is missing, install it in an
+Run `changepilot --version`. If the command is missing or older than 0.1.1,
+install it (add `--force` to replace an older version) in an
 isolated environment so it does not touch the user's project dependencies:
 
 ```bash
-pipx install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.0#subdirectory=backend"
+pipx install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.1#subdirectory=backend"
 # or, with uv:
-uv tool install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.0#subdirectory=backend"
+uv tool install "git+https://github.com/avantiika-tech/ChangePilot.git@v0.1.1#subdirectory=backend"
 ```
 Do not compare the specs by hand instead of running ChangePilot. If it is not
 installed, ask to install it before giving any results. If the user declines,
@@ -28,7 +29,7 @@ Ask before installing. If neither `pipx` nor `uv` is available, tell the user
 and suggest installing one of them rather than installing into the project's
 own environment.
 
-The install downloads ChangePilot v0.1.0 (MIT license) from GitHub and its one
+The install downloads ChangePilot v0.1.1 (MIT license) from GitHub and its one
 dependency, PyYAML, from PyPI. Tell the user this when you ask. After that,
 ChangePilot works offline: it sends nothing anywhere and needs no API keys.
 
@@ -59,6 +60,8 @@ The report lists, in this order:
   these, above all any line starting with "YOUR CODE". If this section is
   present, never say that nothing breaks.
 - Breaking changes that hit the user's code, in full, with `file:line`.
+- `Looks already handled`: calls that seem to follow a change already. Open
+  each one and confirm that the value it sends is right.
 - Other breaking changes, one line each.
 - The number of non-breaking changes. Add `--all` only if the user wants them.
 
@@ -109,6 +112,9 @@ running the project's tests.
 - URLs containing variables are matched by their fixed parts and shown with
   `{*}` for the unknown part. Calls whose path is completely unknown are
   listed in `NOT CHECKED`.
+- Only added, newly required and removed parameters or top-level body fields
+  can be recognized as handled. Other fixes, such as a converted type, stay
+  listed after they are made, so check the code before calling them open.
 - A call marked "different host" goes to a host the spec does not list. Ask the
   user whether it is the same API, for example a test server.
 - Nested fields are shown as `address.city`, list items as `tags[]` and the
